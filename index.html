@@ -360,23 +360,10 @@ body.fever #full-warning { display: none !important; }
 }
 #roulette-photo {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
-  width: 58%; height: 58%; border-radius: 50%; z-index: 2;
+  width: 76%; height: 76%; border-radius: 50%; z-index: 2;
   border: 5px solid #fff3b0;
   background-color: #f7ead2; background-size: cover; background-position: center 32%;
   box-shadow: 0 6px 24px rgba(0,0,0,.45);
-}
-#roulette-labels { position: absolute; inset: 0; }
-#roulette-labels span {
-  position: absolute; left: 50%; top: 50%; color: #fff; z-index: 1;
-  padding: 2px 9px; border-radius: 999px; background: rgba(20,33,61,.78);
-  font-size: clamp(16px, 4.6vw, 26px); font-weight: 800;
-  text-shadow: 0 0 4px #14213d, 0 2px 4px #14213d; white-space: nowrap;
-}
-#roulette-center {
-  position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); z-index: 3;
-  min-width: 84px; padding: 7px 12px; border-radius: 999px;
-  background: rgba(20,33,61,.92); border: 3px solid #ffd45a;
-  color: #ffd45a; font-size: clamp(22px, 6vw, 34px); text-align: center;
 }
 #result-almost { color: #ffd45a; font-weight: 700; }
 
@@ -465,7 +452,7 @@ body.fever #full-warning { display: none !important; }
 <body>
   <section id="roulette" hidden aria-label="かけそばルーレット">
     <div id="roulette-pointer"></div>
-    <div id="roulette-wheel"><div id="roulette-ring"><div id="roulette-labels"></div></div><div id="roulette-photo" aria-hidden="true"></div><div id="roulette-center">×？</div></div>
+    <div id="roulette-wheel"><div id="roulette-ring"></div><div id="roulette-photo" aria-hidden="true"></div></div>
     <p>かけそばルーレット</p>
   </section>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -2041,8 +2028,6 @@ function startRoulette() {
   const photo = $('roulette-photo');
   photo.style.backgroundImage = orisoba.photo ? `url("${orisoba.photo}")` : 'conic-gradient(#7a4fd0, #ffd45a, #d8261c, #50a0ff, #7a4fd0)';
   photo.hidden = false;
-  $('roulette-labels').innerHTML = values.map((m, i) =>
-    `<span style="transform:translate(-50%,-50%) rotate(${i * seg}deg) translateY(calc(var(--wheel-r) * -.84)) rotate(${-i * seg}deg)">×${m.toLocaleString()}</span>`).join('');
   const duration = kake >= 500 ? 2000 : kake >= 50 ? 1700 : 1300;
   const index = values.indexOf(kake);
   const targetMod = (360 - (index * seg + seg / 2)) % 360;
@@ -2050,16 +2035,13 @@ function startRoulette() {
   rouletteRotation += 360 * 6 + ((targetMod - currentMod + 360) % 360);
   wheel.style.transition = `transform ${duration}ms cubic-bezier(.12,.82,.08,1)`;
   $('roulette').hidden = false;
-  $('roulette-center').textContent = '×？';
   requestAnimationFrame(() => wheel.style.transform = `rotate(${rouletteRotation}deg)`);
   S('roulette', duration);
   const tick = setInterval(() => {
-    $('roulette-center').textContent = '×' + values[Math.floor(Math.random() * values.length)].toLocaleString();
     tone(1200, .03, .05, 0, 'square');
   }, 75);
   setTimeout(() => {
     clearInterval(tick);
-    $('roulette-center').textContent = '×' + kake.toLocaleString();
     bell(); sparkle();
     setTimeout(() => {
       $('roulette').hidden = true;

@@ -1,4 +1,3 @@
-<!-- index.html -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -16,10 +15,10 @@
 <meta name="twitter:title" content="年越しわんこそば｜24時までに何椀積める？">
 <meta name="twitter:description" content="90秒タップ連打で椀の塔を宇宙まで積め。無料ブラウザゲーム。">
 <meta name="twitter:image" content="ogp.png">
-<link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&display=swap">
 <style>
+/* ui.css */
 /* ui.css */
 :root {
   --kinari: #f3ead7;
@@ -618,6 +617,7 @@ body.fever #full-warning { display: none !important; }
 </script>
 <script>
 // scene.js
+// scene.js
 (() => {
 'use strict';
 if (!window.THREE) return;
@@ -952,8 +952,8 @@ function orisobaTexture(photo, pattern = 0, color = '#7a4fd0', label = '？') {
   if (key === oriPhoto && oriTex) return oriTex;
   oriPhoto = key;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d'); ctx.scale(.5, .5);
   ctx.fillStyle = '#f7ead2'; ctx.fillRect(0, 0, 512, 512);
   ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 10;
   for (let i = 0; i < 18; i++) { ctx.beginPath(); ctx.arc(256, 256, 28 + i * 13, i, i + 4.6); ctx.stroke(); }
@@ -1020,7 +1020,7 @@ function kakeSign() {
 function updateKake(g, t) {
   const s = g?.userData.kake;
   if (!s) return;
-  const digit = Math.floor(t * 8) % 9 + 1; // 1〜9をループし続ける
+  const digit = Math.floor(t * 6) % 9 + 1; // 1〜9をループし続ける
   if (digit !== s.digit) { s.digit = digit; s.draw(digit); }
 }
 function makeDish(d) {
@@ -1162,12 +1162,12 @@ function makeDish(d) {
 }
 
 function init(canvas) {
-  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   scene = new T.Scene();
   scene.background = null; scene.fog = new T.Fog(0x14213d, 14, 55);
   camera = new T.PerspectiveCamera(50, 1, .1, 400);
@@ -1180,9 +1180,9 @@ function init(canvas) {
   room(); outside(); waitress(); refine(); decorate();
   dishHolder = group(scene, .1, .7, 1.15);
   steam(scene, .1, 1.1, 1.15, .45);
-  tower = new T.InstancedMesh(new T.LatheGeometry([[0, 0], [.18, 0], [.3, .13], [.27, .13], [0, .07]].map(p => new T.Vector2(...p)), 16),
+  tower = new T.InstancedMesh(new T.LatheGeometry([[0, 0], [.18, 0], [.3, .13], [.27, .13], [0, .07]].map(p => new T.Vector2(...p)), 12),
     new T.MeshStandardMaterial({ color: 0x9c3020, roughness: .25, side: T.DoubleSide }), 2000);
-  tower.count = 0; tower.frustumCulled = false; tower.castShadow = true; scene.add(tower);
+  tower.count = 0; tower.frustumCulled = false; tower.castShadow = tower.receiveShadow = false; scene.add(tower);
   for (let i = 0; i < 40; i++) {
     const m = cyl(scene, 0xd8c49a, .012, .012, .18, 0, -5, 0);
     bits.push({ m, v: V(0, 0, 0), life: 0 });
@@ -1192,26 +1192,51 @@ function init(canvas) {
     if (oriBg) { const s = Math.max(28.2, 28.2 * camera.aspect) * 1.05; oriBg.scale.set(s, s, 1); }
   };
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
-  setupMarks(); space(); setupFever(); setupOrisobaBg(); resize(); renderer.setAnimationLoop(frame);
+  setupMarks(); space(); setupFever(); setupOrisobaBg(); resize();
+  // 宇宙段階へ跳んだ瞬間にシェーダーを作って固まらないよう、先に用意する
+  far.visible = true; renderer.compile(scene, camera); far.visible = false;
+  renderer.setAnimationLoop(frame);
 }
 
 const dummy = new T.Object3D();
 const topY = n => Math.min(n, 2000) * .11;
+let towerTarget = 0, towerDirty = null; // [from, to) だけGPUへ送る
 function place(i, s = 1, lift = 0) {
   const a = i * .55;
   dummy.position.set(-1.45 + Math.cos(a) * .12, i * .11 + lift, .25 + Math.sin(a) * .12);
   dummy.rotation.y = a; dummy.scale.set(s, 1, s); dummy.updateMatrix();
-  tower.setMatrixAt(i, dummy.matrix); tower.instanceMatrix.needsUpdate = true;
+  tower.setMatrixAt(i, dummy.matrix);
+  towerDirty = towerDirty ? [Math.min(towerDirty[0], i), Math.max(towerDirty[1], i + 1)] : [i, i + 1];
+}
+function flushTower() {
+  if (!towerDirty) return;
+  const attr = tower.instanceMatrix;
+  attr.updateRange.offset = towerDirty[0] * 16;
+  attr.updateRange.count = (towerDirty[1] - towerDirty[0]) * 16;
+  attr.needsUpdate = true; towerDirty = null;
 }
 function setTower(n) {
-  n = Math.min(n, 2000);
-  for (let i = tower.count; i < n; i++) place(i);
-  tower.count = n;
+  // 椀数が跳ねても1コマで全部置かず、数コマに分けて積み上げる
+  n = Math.min(n, 2000); towerTarget = n;
+  const step = n > tower.count ? Math.min(n, tower.count + 80) : n;
+  for (let i = tower.count; i < step; i++) place(i);
+  tower.count = step;
 }
 
-let prev = 0;
+let prev = 0, frameNo = 0, slowFrames = 0, ratioStep = 0;
 function frame(ms) {
-  const t = ms / 1000; let dt = Math.min(.05, t - prev); prev = t;
+  const t = ms / 1000; let rawDt = t - prev; let dt = Math.min(.05, rawDt); prev = t;
+  if (pv) return; // 図鑑3Dの間は本編を描かない（二重描画を避ける）
+  frameNo++;
+  if (frameNo % 3 === 0) renderer.shadowMap.needsUpdate = true;
+  // 重い端末では解像度を段階的に落として固まりを防ぐ（見た目の個性は削らない）
+  if (rawDt > .024 && rawDt < .25) { if (++slowFrames > 90 && ratioStep < 2) { slowFrames = 0; ratioStep++; renderer.setPixelRatio(Math.min(devicePixelRatio, [1.75, 1.5, 1.25][ratioStep])); renderer.setSize(innerWidth, innerHeight, false); } }
+  else slowFrames = Math.max(0, slowFrames - 2);
+  if (tower.count < towerTarget) {
+    const step = Math.min(towerTarget, tower.count + 160);
+    for (let i = tower.count; i < step; i++) place(i);
+    tower.count = step;
+  }
   slow = Math.min(1, slow + dt * .9); dt *= slow;
   served = Math.min(1, served + dt * 7); nod = Math.max(0, nod - dt * 4); shake = Math.max(0, shake - dt * 6);
   dishHolder.position.set(.1 + (1 - served) * .75, .7 + (1 - served) * .6, 1.15 - (1 - served) * .9);
@@ -1250,7 +1275,7 @@ function frame(ms) {
   camera.lookAt(camX, camY, 0);
   const far = Math.max(400, camD * 4); if (Math.abs(camera.far - far) > 50) { camera.far = far; camera.updateProjectionMatrix(); }
   scene.fog.near = camD + 4; scene.fog.far = camD * 2 + 45;
-  fx(t, dt); sky(t, dt); fever(t, dt);
+  fx(t, dt); sky(t, dt); fever(t, dt); flushTower();
   renderer.render(scene, camera);
 }
 
@@ -1265,9 +1290,10 @@ window.Scene = {
     }
   },
   setStage(i) { stage = i; },
-  result(n) { total = n; result = true; tower.count = 0; dishHolder.clear(); },
+  grow(n) { total = n; setTower(n); newest = 1; },
+  result(n) { total = n; result = true; tower.count = towerTarget = 0; dishHolder.clear(); },
   count(n) { setTower(n); newest = .5; },
-  reset() { total = stage = 0; result = false; tower.count = 0; }
+  reset() { total = stage = 0; result = false; tower.count = towerTarget = 0; }
 };
 
 // ---- 豪華演出 ----
@@ -1276,7 +1302,7 @@ const mottle = () => geo('mottle', () => canvasTex(128, 128, g => {
   for (let i = 0; i < 700; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.7)' : 'rgba(120,100,80,.12)'; g.fillRect(rnd(0, 128), rnd(0, 128), rnd(1, 4), rnd(1, 3)); }
 }));
 const MAX = 900, pos = new Float32Array(MAX * 3).fill(-999), col = new Float32Array(MAX * 3), vel = new Float32Array(MAX * 3), ttl = new Float32Array(MAX);
-let slow = 1, cursor = 0, sparkPts, edge, edgeA = 0, surprise = 0, panic = 0, fireT = 0, party = false, spot, twinkle, rings = [], sleeves = [], lanterns = [];
+let slow = 1, cursor = 0, sparkPts, edge, edgeA = 0, surprise = 0, panic = 0, fireT = 0, party = false, spot, twinkle, rings = [], sleeves = [], lanterns = [], sparkColorDirty = false;
 
 function burst(x, y, z, color, n, speed, life = 1.2) {
   const c = new T.Color(color);
@@ -1284,7 +1310,7 @@ function burst(x, y, z, color, n, speed, life = 1.2) {
     const k = cursor++ % MAX, j = k * 3, a = rnd(0, 6.28), u = rnd(-1, 1), r = Math.sqrt(1 - u * u), v = speed * rnd(.5, 1);
     pos[j] = x; pos[j + 1] = y; pos[j + 2] = z;
     vel[j] = Math.cos(a) * r * v; vel[j + 1] = u * v; vel[j + 2] = Math.sin(a) * r * v;
-    col[j] = c.r; col[j + 1] = c.g; col[j + 2] = c.b; ttl[k] = life * rnd(.6, 1);
+    col[j] = c.r; col[j + 1] = c.g; col[j + 2] = c.b; ttl[k] = life * rnd(.6, 1); sparkColorDirty = true;
   }
 }
 function glow(p, color, size, x, y, z, opacity = .5) {
@@ -1387,19 +1413,22 @@ function fx(t, dt) {
       map.rotation = performance.now() < rouletteUntil ? map.rotation + dt * 10 : 0;
     }
   }
+  let sparkAlive = false;
   for (let k = 0; k < MAX; k++) {
     if (ttl[k] <= 0) continue;
+    sparkAlive = true;
     const j = k * 3; ttl[k] -= dt; vel[j + 1] -= 1.6 * dt;
     for (let a = 0; a < 3; a++) pos[j + a] += vel[j + a] * dt;
     if (ttl[k] <= 0) pos[j + 1] = -999;
   }
-  sparkPts.geometry.attributes.position.needsUpdate = sparkPts.geometry.attributes.color.needsUpdate = true;
+  if (sparkAlive) sparkPts.geometry.attributes.position.needsUpdate = true;
+  if (sparkColorDirty) { sparkPts.geometry.attributes.color.needsUpdate = true; sparkColorDirty = false; }
   sparkPts.material.size = .012 * camD;
   surprise = Math.max(0, surprise - dt * 1.5); panic = Math.max(0, panic - dt);
   waiter.position.y += Math.sin(surprise * Math.PI) * .25;
   waiter.position.x = .85 + (panic ? Math.sin(t * 28) * .08 : 0);
   act(t, dt);
-  edgeA = Math.max(0, edgeA - dt * .8); edge.style.opacity = Math.min(1, edgeA);
+  edgeA = Math.max(0, edgeA - dt * .8); { const o = Math.round(Math.min(1, edgeA) * 20) / 20; if (edge._o !== o) { edge._o = o; edge.style.opacity = o; } }
   lanterns.forEach((g, i) => g.rotation.z = Math.sin(t * 1.3 + i * 2) * .05);
   twinkle.material.opacity = stage >= 3 ? .55 + Math.sin(t * 3) * .45 : .12;
   rings.forEach(g => { g.visible = tower.count >= g.userData.n; g.rotation.y = t; });
@@ -1514,7 +1543,7 @@ function act(t, dt) {
   const b = $('bubble');
   if (b) {
     const pick = lines => lines[Math.floor(t / 2.8) % lines.length];
-    b.textContent = feverIdle ? '……食べないんですか？'
+    const line = feverIdle ? '……食べないんですか？'
       : joy ? pick(['あけましておめでとう！','年を越しましたね！','今年もよろしくです！'])
       : cheer ? pick(['すごいです！','その調子です！','塔が伸びてます！','わあ、すごい！'])
       : zun ? pick(['わわっ、寸胴です！','重いですよ、これ！','休んでからでも大丈夫です！'])
@@ -1523,6 +1552,7 @@ function act(t, dt) {
       : full ? pick(['無理しないで…','少し休みましょう','お腹、平気ですか？'])
       : surprise ? pick(['おおっ！','わあっ！','すごいの来ました！'])
       : pick(['はい、どんどん！','はい、どうぞ！','どんどんいきましょう！','次いきますよ！','はい、もう一杯！','いいペースです！']);
+    if (b._line !== line) { b._line = line; b.textContent = line; }
     if (joy || feverIdle) b.hidden = false;
     b.style.top = result ? '34%' : '';
   }
@@ -1614,6 +1644,8 @@ function space() {
   glow(pillar, 0xffd45a, 10, 0, 0, 0, .8);
   for (let i = 0; i < 8; i++) orbit.push(glow(far, i % 2 ? 0xffd45a : 0x8ed0ff, 1.3, 0, 0, 0, .9));
 }
+let bgHex = '';
+function setBg() { const h = '#' + scene.fog.color.getHexString(); if (h !== bgHex) { bgHex = h; document.body.style.background = h; } }
 function sky(t, dt) {
   const z = zoneOf();
   if (!tower.count && !result && !preview) { zone = alt = 0; }
@@ -1623,7 +1655,7 @@ function sky(t, dt) {
   }
   zone = z; alt += (z - alt) * Math.min(1, dt * 1.2);
   const i = Math.min(4, Math.floor(alt)), f = alt - i, up = Math.min(1, alt), mix = k => EARTH[i][k] + (EARTH[i + 1][k] - EARTH[i][k]) * f;
-  scene.fog.color.copy(SKY[i]).lerp(SKY[i + 1], f); document.body.style.background = '#' + scene.fog.color.getHexString();
+  scene.fog.color.copy(SKY[i]).lerp(SKY[i + 1], f); setBg();
   world.position.y = -up * up * 100; world.visible = up < .97;
   far.visible = alt > .03;
   const big = alt > .5;
@@ -1649,8 +1681,8 @@ let pv = null;
 function previewDish(canvas, d) {
   stopPreview();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(640, 640, false);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(512, 512, false);
   renderer.setClearColor(0x2a3d66, 1);
   const sc2 = new T.Scene();
   const cam = new T.PerspectiveCamera(40, 1, .1, 50);
@@ -1713,14 +1745,16 @@ function fever(t, dt) {
   fv.k = on ? Math.min(1, fv.k + dt * 2.5) : 0; // 終了は即座に通常へ
   const k = fv.k, pulse = .5 + Math.sin(t * 4) * .5;
   for (const l of fv.lights) { l.o.color.copy(l.color).lerp(fv.gold, k * .55); l.o.intensity = l.power * (1 + k * .12); }
-  scene.fog.color.lerp(fv.sky, k * (space ? .2 : .6)); document.body.style.background = '#' + scene.fog.color.getHexString();
+  scene.fog.color.lerp(fv.sky, k * (space ? .2 : .6)); setBg();
   fv.lamp.intensity = k * (1.5 + pulse * .5); fv.lamp.position.set(tx + .5, h * .7, 1.4);
   fv.halo.forEach((s, i) => {
     s.material.opacity = k * (.22 + pulse * .12);
     s.position.set(tx, h * (i + .5) / 3, -.3); s.scale.set(space ? 9 : 2, Math.max(2, h / 2.2), 1);
   });
-  fv.edge.style.boxShadow = `inset 0 0 46px 12px rgb(255,${Math.round(90 + pulse * 120)},40)`;
-  fv.edge.style.opacity = k * (.6 + pulse * .25);
+  { const q = Math.round(pulse * 8);
+    if (fv._q !== q || fv._k !== k) { fv._q = q; fv._k = k;
+      fv.edge.style.boxShadow = `inset 0 0 46px 12px rgb(255,${Math.round(90 + q / 8 * 120)},40)`;
+      fv.edge.style.opacity = k * (.6 + q / 8 * .25); } }
   if (!on) return;
   const before = fv.t; fv.t += dt;
   if (before < .6 && fv.t >= .6) cheer = 1.8;
@@ -1738,6 +1772,7 @@ function fever(t, dt) {
 
 </script>
 <script>
+// game.js
 // game.js
 (() => {
 'use strict';
@@ -2012,25 +2047,30 @@ function serve() {
   if (zun) tone(180, .5, .3, 0, 'square');
 }
 
+const hudCache = {};
+const setText = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } };
 function hud() {
   const sec = Math.min(90, Math.floor(elapsed)) + 23 * 3600 + 58 * 60 + 30;
-  $('clock').textContent = elapsed >= 90 ? '24:00:00'
-    : [sec / 3600, sec / 60 % 60, sec % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
-  $('bowls').textContent = bowls;
+  setText('clock', elapsed >= 90 ? '24:00:00'
+    : [sec / 3600, sec / 60 % 60, sec % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':'));
+  setText('bowls', String(bowls));
   const pct = Math.min(100, Math.floor(full)), g = $('gauge');
-  $('gauge-value').textContent = pct + '%';
-  g.setAttribute('aria-valuenow', pct);
-  $('gauge-fill').style.transform = `scaleX(${pct / 100})`;
-  g.style.setProperty('--gauge-color', `hsl(${Math.round((100 - pct) * 1.15)},60%,40%)`);
-  g.classList.toggle('danger', full > 70);
-  $('full-warning').hidden = !(full > 70);
+  if (hudCache.pct !== pct) {
+    hudCache.pct = pct;
+    setText('gauge-value', pct + '%');
+    g.setAttribute('aria-valuenow', pct);
+    $('gauge-fill').style.transform = `scaleX(${pct / 100})`;
+    g.style.setProperty('--gauge-color', `hsl(${Math.round((100 - pct) * 1.15)},60%,40%)`);
+  }
+  const danger = full > 70;
+  if (hudCache.danger !== danger) { hudCache.danger = danger; g.classList.toggle('danger', danger); $('full-warning').hidden = !danger; }
   const mark = LANDMARKS.find(([m]) => bowls * .05 < m);
   const markEl = $('next-mark');
   markEl.hidden = !mark;
-  if (mark) markEl.textContent = `${mark[1]}まであと${(Math.ceil(mark[0] / .05) - bowls).toLocaleString()}椀`;
+  if (mark) setText('next-mark', `${mark[1]}まであと${(Math.ceil(mark[0] / .05) - bowls).toLocaleString()}椀`);
   const comboEl = $('combo');
   comboEl.hidden = combo < 5;
-  if (combo >= 5) comboEl.textContent = `${combo}コンボ`;
+  if (combo >= 5) setText('combo', `${combo}コンボ`);
 }
 
 function start() {
@@ -2234,7 +2274,8 @@ function finishEat(d, kake, idleBefore, fullBefore, pendingKake = false) {
 
 function addKake(kake, midnightTotal = false) {
   const beforeBowls = bowls;
-  const gain = Math.max(20, bowls - kakeBowls) * (kake - 1); // 複利防止：かけそば分には掛けない bowls += gain; kakeBowls += gain;
+  const gain = Math.max(20, bowls - kakeBowls) * (kake - 1); // 複利防止：かけそば分には掛けない
+  bowls += gain; kakeBowls += gain;
   const pop = $('popup');
   pop.dataset.rarity = 'SSR';
   $('popup-rarity').textContent = 'SSR';
@@ -2257,7 +2298,7 @@ function addKake(kake, midnightTotal = false) {
   if (bowls >= 7688000000) unlockTitle('moon');
   if (bowls >= 10000000000) unlockTitle('universe');
   if (beforeBowls < 108 && bowls >= 108 && state === 'play') queueHidden(HIDDEN_DISHES[0]);
-  S('setStage', stageOf(bowls));
+  S('grow', bowls); S('setStage', stageOf(bowls));
   if (state === 'play') hud();
 }
 
@@ -2391,7 +2432,7 @@ function loop(t) {
     elapsed += dt;
     if (isFever()) startFever();
     const idle = elapsed - lastEat;
-    document.body.dataset.idle = idle.toFixed(1);
+    { const iv = idle.toFixed(1); if (document.body.dataset.idle !== iv) document.body.dataset.idle = iv; }
     if (elapsed >= 85 && queueHidden(HIDDEN_DISHES[3])) serve();
     if (idle >= .4) full = Math.max(0, full - REST_RECOVERY * dt);
     steamTimer -= dt;

@@ -2186,6 +2186,15 @@ function addKake(kake, midnightTotal = false) {
   if (state === 'play') hud();
 }
 
+
+function percentileText(n) {
+  // 試算分布（中央値約16万椀）から推定した上位割合
+  const mu = Math.log(164500), sigma = 2.4;
+  const z = (Math.log(Math.max(1, n)) - mu) / sigma;
+  const cdf = .5 * (1 + Math.tanh(z * .7978845608 * (1 + .044715 * z * z) / Math.SQRT2));
+  const top = Math.max(.01, Math.min(99.9, (1 - cdf) * 100));
+  return `推定上位${top < 1 ? top.toFixed(2) : top.toFixed(1)}%`;
+}
 function finish(clear, idle = false) {
   if (rouletteActive || rouletteQueue.length) {
     deferredFinish = [clear, idle];
@@ -2209,7 +2218,7 @@ function finish(clear, idle = false) {
   const nextMark = LANDMARKS.find(([m]) => h < m);
   $('result-compare').textContent = reached[1] + 'くらい' + (nextMark ? `（${nextMark[1]}まであと${Math.ceil(nextMark[0] / .05) - bowls}椀）` : '');
   $('result-stage').textContent = STAGES[stageOf(bowls)][1];
-  $('result-breakdown').textContent = `通常${(bowls - kakeBowls).toLocaleString()}椀／かけそば分${kakeBowls.toLocaleString()}椀／最大${maxCombo}コンボ`;
+  $('result-breakdown').textContent = `通常${(bowls - kakeBowls).toLocaleString()}椀／かけそば分${kakeBowls.toLocaleString()}椀／最大${maxCombo}コンボ／${percentileText(bowls)}`;
   const best = load('wanko-best', 0);
   $('result-almost').textContent =
     (bowls > best ? `自己ベスト更新！（前回${best.toLocaleString()}椀）` : best ? `自己ベストまであと${(best - bowls + 1).toLocaleString()}椀` : '自己ベストを記録した')

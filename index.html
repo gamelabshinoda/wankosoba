@@ -1862,7 +1862,7 @@ let state = 'title', elapsed, full, bowls, next, counts, fresh, lastEat, last, p
 let steamTimer = 0, resultTapAt = 0;
 let combo = 0, maxCombo = 0, comboGrace = .60, kakeBowls = 0, rarestDish = null, countSkip = null, lastResult = null, rouletteActive = false, rouletteQueue = [], deferredFinish = null, rouletteRotation = 0, comboTimer;
 // かけそば（掛け算）の倍率抽選。現在の総椀数が×倍になる。高い倍率ほど低確率
-const KAKE = [[2,55],[3,30],[5,11],[10,3.2],[50,.7],[500,.09],[5000,.009],[50000,.001]];
+const KAKE = [[2,35],[3,30],[5,18],[10,10],[50,5],[500,1.5],[5000,.4],[50000,.1]];
 function rollKake(min = 2) {
   const list = KAKE.filter(([m]) => m >= min);
   let x = Math.random() * list.reduce((s, [, p]) => s + p, 0);
@@ -2074,7 +2074,7 @@ function eat() {
   const d = next;
   queue.shift();
   const idleBefore = elapsed - lastEat, fullBefore = full;
-  const kake = d.name === 'かけそば' ? rollKake(isFever() ? 3 : 2) : 1;
+  const kake = d.name === 'かけそば' ? rollKake(isFever() ? 5 : 2) : 1;
   finishEat(d, kake, idleBefore, fullBefore, kake > 1);
   if (kake > 1) queueRoulette(kake);
 }

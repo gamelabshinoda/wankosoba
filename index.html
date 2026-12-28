@@ -1,3 +1,4 @@
+<!-- index.html -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -18,7 +19,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&display=swap">
 <style>
-/* ui.css */
 /* ui.css */
 :root {
   --kinari: #f3ead7;
@@ -328,26 +328,19 @@ body.fever #full-warning { display: none !important; }
   text-shadow: 0 0 6px #7a2db4, 0 3px 6px rgba(0,0,0,.7); pointer-events: none;
   animation: pop .25s ease-out;
 }
+/* ルーレットは一番後ろ。3Dの和室・給仕さん（#scene: z-index 1）の背面で回す */
 #roulette {
-  position: fixed; left: 50%; top: 9%; transform: translateX(-50%);
-  z-index: 9; display: grid; justify-items: center; opacity: 1; pointer-events: none;
+  position: fixed; left: 50%; top: 4.5%; transform: translateX(-50%);
+  z-index: 0; display: grid; justify-items: center; opacity: 1; pointer-events: none;
 }
 #roulette[hidden] { display: none; }
-#roulette p {
-  margin-top: 8px; color: #ffd45a; font-size: clamp(18px, 5vw, 28px);
-  text-shadow: 0 0 6px #7a2db4, 0 3px 6px rgba(0,0,0,.8);
-}
-#roulette-pointer {
-  width: 0; height: 0; margin-bottom: -8px; z-index: 3;
-  border-left: 18px solid transparent; border-right: 18px solid transparent;
-  border-top: 34px solid #ffd45a; filter: drop-shadow(0 2px 4px rgba(0,0,0,.7));
-}
 #roulette-wheel {
-  --wheel-r: min(38vw, 190px);
+  --wheel-r: min(46vw, 230px);
   position: relative; width: calc(var(--wheel-r) * 2); height: calc(var(--wheel-r) * 2);
   border-radius: 50%; border: 8px solid #ffd45a;
   background: radial-gradient(circle, rgba(247,234,210,.96) 0 52%, rgba(122,79,208,.28) 53% 100%);
   box-shadow: 0 0 0 4px #7a2db4, 0 0 42px rgba(255,212,90,.85), inset 0 0 34px rgba(0,0,0,.25);
+  will-change: transform;
 }
 #roulette-ring {
   position: absolute; inset: 0; border-radius: 50%;
@@ -450,10 +443,8 @@ body.fever #full-warning { display: none !important; }
 </style>
 </head>
 <body>
-  <section id="roulette" hidden aria-label="かけそばルーレット">
-    <div id="roulette-pointer"></div>
-    <div id="roulette-wheel"><div id="roulette-ring"></div><div id="roulette-photo" aria-hidden="true"></div></div>
-    <p>かけそばルーレット</p>
+  <section id="roulette" hidden aria-hidden="true">
+    <div id="roulette-wheel"><div id="roulette-ring"></div><div id="roulette-photo"></div></div>
   </section>
 <canvas id="scene" aria-hidden="true"></canvas>
 
@@ -616,7 +607,6 @@ body.fever #full-warning { display: none !important; }
   }
 </script>
 <script>
-// scene.js
 // scene.js
 (() => {
 'use strict';
@@ -1773,7 +1763,6 @@ function fever(t, dt) {
 </script>
 <script>
 // game.js
-// game.js
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -2144,7 +2133,7 @@ function startRoulette() {
   rouletteActive = true;
   const values = KAKE.map(([m]) => m).filter(m => m >= (isFever() ? 3 : 2));
   const seg = 360 / values.length;
-  const wheel = $('roulette-ring');
+  const wheel = $('roulette-wheel'); // 写真ごと背面で回す
   wheel.style.setProperty('--seg', seg + 'deg');
   const photo = $('roulette-photo');
   photo.style.backgroundImage = orisoba.photo ? `url("${orisoba.photo}")` : 'conic-gradient(#7a4fd0, #ffd45a, #d8261c, #50a0ff, #7a4fd0)';

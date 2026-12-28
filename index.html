@@ -436,6 +436,22 @@ body.fever #full-warning { display: none !important; }
 }
 @keyframes steamGain { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-54px); opacity: 0; } }
 #gauge.healed { box-shadow: 0 0 0 3px #7dffb0, 0 0 24px rgba(125,255,176,.8); }
+
+#friend-notice {
+  font-size: 22px; font-weight: 900; color: #14213d;
+  background: linear-gradient(135deg, #ffe28a, #ffb347);
+  border: 3px solid #fff7e6; border-radius: 999px;
+  padding: 14px 22px; margin: 12px auto;
+  box-shadow: 0 0 28px rgba(255,190,60,.9), 0 8px 24px rgba(0,0,0,.35);
+  animation: friendPulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes friendPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+#btn-friend-toggle {
+  background: linear-gradient(135deg, #ffe28a, #ffb347) !important;
+  color: #14213d !important; font-weight: 900; font-size: 18px;
+  border: 3px solid #fff7e6 !important;
+  box-shadow: 0 0 22px rgba(255,190,60,.8);
+}
 </style>
 </head>
 <body>
@@ -1721,7 +1737,7 @@ const friendDish = () => friendOrisoba ? {
 function showFriendNotice() {
   const el = $('friend-notice');
   el.hidden = !friendOrisoba;
-  if (friendOrisoba) el.textContent = `${friendOrisoba.name}のオリソバが来ている！`;
+  if (friendOrisoba) el.textContent = `${friendOrisoba.name}のオリソバが来ている！ 2杯目に出るぞ`;
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

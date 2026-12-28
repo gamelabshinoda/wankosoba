@@ -331,8 +331,8 @@ body.fever #full-warning { display: none !important; }
   animation: pop .25s ease-out;
 }
 #roulette {
-  position: fixed; left: 50%; top: 10.5%; transform: translateX(-50%);
-  z-index: 0; display: grid; justify-items: center; opacity: 1; pointer-events: none;
+  position: fixed; left: 50%; top: 9%; transform: translateX(-50%);
+  z-index: 9; display: grid; justify-items: center; opacity: 1; pointer-events: none;
 }
 #roulette[hidden] { display: none; }
 #roulette p {
@@ -340,35 +340,42 @@ body.fever #full-warning { display: none !important; }
   text-shadow: 0 0 6px #7a2db4, 0 3px 6px rgba(0,0,0,.8);
 }
 #roulette-pointer {
-  width: 0; height: 0; margin-bottom: -8px; z-index: 2;
+  width: 0; height: 0; margin-bottom: -8px; z-index: 3;
   border-left: 18px solid transparent; border-right: 18px solid transparent;
   border-top: 34px solid #ffd45a; filter: drop-shadow(0 2px 4px rgba(0,0,0,.7));
 }
 #roulette-wheel {
-  --wheel-r: min(40vw, 220px);
+  --wheel-r: min(38vw, 190px);
   position: relative; width: calc(var(--wheel-r) * 2); height: calc(var(--wheel-r) * 2);
   border-radius: 50%; border: 8px solid #ffd45a;
-  background-color: #f7ead2; background-size: 118%; background-position: center 28%;
-  box-shadow: 0 0 0 4px #7a2db4, 0 0 42px rgba(255,212,90,.85), inset 0 0 34px rgba(0,0,0,.35);
-  will-change: transform; filter: saturate(1.15) brightness(1.08);
+  background: radial-gradient(circle, rgba(247,234,210,.96) 0 52%, rgba(122,79,208,.28) 53% 100%);
+  box-shadow: 0 0 0 4px #7a2db4, 0 0 42px rgba(255,212,90,.85), inset 0 0 34px rgba(0,0,0,.25);
 }
-#roulette-wheel::before {
-  content: ""; position: absolute; inset: 0; border-radius: 50%;
+#roulette-ring {
+  position: absolute; inset: 0; border-radius: 50%;
   background: repeating-conic-gradient(from calc(var(--seg, 45deg) / -2),
-    rgba(122,79,208,.07) 0deg var(--seg, 45deg),
-    rgba(255,212,90,.05) var(--seg, 45deg) calc(var(--seg, 45deg) * 2));
+    rgba(122,79,208,.22) 0deg var(--seg, 45deg),
+    rgba(255,212,90,.20) var(--seg, 45deg) calc(var(--seg, 45deg) * 2));
+  will-change: transform;
+}
+#roulette-photo {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  width: 58%; height: 58%; border-radius: 50%; z-index: 2;
+  border: 5px solid #fff3b0;
+  background-color: #f7ead2; background-size: cover; background-position: center 32%;
+  box-shadow: 0 6px 24px rgba(0,0,0,.45);
 }
 #roulette-labels { position: absolute; inset: 0; }
 #roulette-labels span {
-  position: absolute; left: 50%; top: 50%; color: #fff;
-  padding: 2px 9px; border-radius: 999px; background: rgba(20,33,61,.55);
-  font-size: clamp(17px, 5vw, 28px); font-weight: 800;
+  position: absolute; left: 50%; top: 50%; color: #fff; z-index: 1;
+  padding: 2px 9px; border-radius: 999px; background: rgba(20,33,61,.78);
+  font-size: clamp(16px, 4.6vw, 26px); font-weight: 800;
   text-shadow: 0 0 4px #14213d, 0 2px 4px #14213d; white-space: nowrap;
 }
 #roulette-center {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
-  min-width: 76px; padding: 10px 8px; border-radius: 50%;
-  background: rgba(20,33,61,.62); border: 3px solid #ffd45a;
+  position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); z-index: 3;
+  min-width: 84px; padding: 7px 12px; border-radius: 999px;
+  background: rgba(20,33,61,.92); border: 3px solid #ffd45a;
   color: #ffd45a; font-size: clamp(22px, 6vw, 34px); text-align: center;
 }
 #result-almost { color: #ffd45a; font-weight: 700; }
@@ -452,12 +459,13 @@ body.fever #full-warning { display: none !important; }
   border: 3px solid #fff7e6 !important;
   box-shadow: 0 0 22px rgba(255,190,60,.8);
 }
+
 </style>
 </head>
 <body>
   <section id="roulette" hidden aria-label="かけそばルーレット">
     <div id="roulette-pointer"></div>
-    <div id="roulette-wheel"><div id="roulette-labels"></div><div id="roulette-center">×？</div></div>
+    <div id="roulette-wheel"><div id="roulette-ring"><div id="roulette-labels"></div></div><div id="roulette-photo" aria-hidden="true"></div><div id="roulette-center">×？</div></div>
     <p>かけそばルーレット</p>
   </section>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -1659,6 +1667,7 @@ function fever(t, dt) {
   }
 }
 })();
+
 </script>
 <script>
 // game.js
@@ -1970,6 +1979,7 @@ function start() {
   document.body.classList.remove('fever'); $('fever').hidden = true; $('checkpoint').hidden = true;
   $('title').hidden = $('result').hidden = $('zukan').hidden = true;
   $('controls').hidden = $('hud').hidden = $('tools').hidden = false;
+  $('steam-layer').hidden = false; $('steam-layer').innerHTML = ''; steamTimer = 0;
   $('btn-eat').disabled = false;
   S('reset'); S('setStage', 0);
   serve();
@@ -2026,11 +2036,13 @@ function startRoulette() {
   rouletteActive = true;
   const values = KAKE.map(([m]) => m).filter(m => m >= (isFever() ? 3 : 2));
   const seg = 360 / values.length;
-  const wheel = $('roulette-wheel');
+  const wheel = $('roulette-ring');
   wheel.style.setProperty('--seg', seg + 'deg');
-  wheel.style.backgroundImage = orisoba.photo ? `url("${orisoba.photo}")` : 'conic-gradient(#7a4fd0, #ffd45a, #d8261c, #50a0ff, #7a4fd0)';
+  const photo = $('roulette-photo');
+  photo.style.backgroundImage = orisoba.photo ? `url("${orisoba.photo}")` : 'conic-gradient(#7a4fd0, #ffd45a, #d8261c, #50a0ff, #7a4fd0)';
+  photo.hidden = false;
   $('roulette-labels').innerHTML = values.map((m, i) =>
-    `<span style="transform:translate(-50%,-50%) rotate(${i * seg}deg) translateY(calc(var(--wheel-r) * -.78)) rotate(${-i * seg}deg)">×${m.toLocaleString()}</span>`).join('');
+    `<span style="transform:translate(-50%,-50%) rotate(${i * seg}deg) translateY(calc(var(--wheel-r) * -.84)) rotate(${-i * seg}deg)">×${m.toLocaleString()}</span>`).join('');
   const duration = kake >= 500 ? 2000 : kake >= 50 ? 1700 : 1300;
   const index = values.indexOf(kake);
   const targetMod = (360 - (index * seg + seg / 2)) % 360;
@@ -2583,6 +2595,7 @@ muteLabel();
 window.Scene?.init($('scene'), DISHES);
 requestAnimationFrame(loop);
 })();
+
 </script>
 </body>
 </html>

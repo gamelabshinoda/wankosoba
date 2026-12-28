@@ -593,7 +593,7 @@ body.fever #full-warning { display: none !important; }
         <button type="button" data-color="#e9b83c" style="--c:#e9b83c" aria-label="金色"></button>
         <button type="button" data-color="#f3ead7" style="--c:#f3ead7" aria-label="生成り色"></button>
       </div>
-      <div id="orisoba-patterns" aria-label="模様">
+      <div id="orisoba-patterns" aria-label="模様" hidden>
         <button type="button" data-pattern="0">模様なし</button>
         <button type="button" data-pattern="1">水玉</button>
         <button type="button" data-pattern="2">縞</button>
@@ -968,7 +968,7 @@ function orisobaTexture(photo, pattern = 0, color = '#7a4fd0', label = '？') {
   ctx.lineWidth = 12; ctx.strokeStyle = '#f7ead2'; ctx.strokeText(label, 256, 266);
   ctx.fillText(label, 256, 266);
   oriTex = new T.CanvasTexture(canvas);
-  oriTex.encoding = T.sRGBEncoding;
+  oriTex.encoding = T.sRGBEncoding; oriTex.center.set(.5,.5); oriTex.rotation = Math.PI/2;
   if (photo) {
     const img = new Image();
     img.onload = () => { ctx.drawImage(img, 0, 0, 512, 512); oriTex.needsUpdate = true; };
@@ -1016,7 +1016,7 @@ function makeDish(d) {
     noodles(g, 0x9c8567, y + .09, .02, .3);
     // 写真は麺に寝かせず、厚みのある円盤にして正面から見えるようにする
     const photoMat = new T.MeshBasicMaterial({
-      map: orisobaTexture(o.photo || '', Number(o.pattern) || 0, o.color || '#7a4fd0', o.photo ? '' : (o.name || '？').slice(0, 4)),
+      map: orisobaTexture(o.photo || '', 0, o.color || '#7a4fd0', o.photo ? '' : (o.name || '？').slice(0, 4)),
       toneMapped: false
     });
     const disc = mesh(
@@ -2469,21 +2469,30 @@ async function makeCard() {
   for (let i = 0; i < 180; i++) g.fillRect((i * 173) % 1080, (i * 97) % 760, 3, 3);
   g.strokeStyle = '#ffd45a'; g.lineWidth = 10; g.strokeRect(34, 34, 1012, 1282);
   g.textAlign = 'center'; g.fillStyle = '#f7ead2';
-  g.font = '800 76px "Shippori Mincho B1", serif'; g.fillText('年越しわんこそば', 540, 132);
+  const fit = (text, x, y, size, weight = 700, maxW = 940) => {
+    let fs = size;
+    g.font = `${weight} ${fs}px "Shippori Mincho B1", serif`;
+    while (g.measureText(text).width > maxW && fs > 18) { fs -= 4; g.font = `${weight} ${fs}px "Shippori Mincho B1", serif`; }
+    g.fillText(text, x, y);
+  };
+  fit('年越しわんこそば', 540, 132, 76, 800);
   g.font = '700 40px "Shippori Mincho B1", serif'; g.fillStyle = '#ffd45a';
-  g.fillText(r.heading || '結果発表', 540, 205);
-  g.fillStyle = '#fff'; g.font = '800 190px "Shippori Mincho B1", serif';
+  fit(r.heading || '結果発表', 540, 205, 40);
+  g.fillStyle = '#fff';
   const bowlsText = r.bowls.toLocaleString();
-  g.fillText(bowlsText, 500, 405);
+  let bfs = 190; g.font = `800 ${bfs}px "Shippori Mincho B1", serif`;
+  while (g.measureText(bowlsText).width > 760 && bfs > 60) { bfs -= 10; g.font = `800 ${bfs}px "Shippori Mincho B1", serif`; }
+  const bw = g.measureText(bowlsText).width;
+  g.fillText(bowlsText, 540 - 40, 405);
   g.font = '800 64px "Shippori Mincho B1", serif';
-  g.fillText('椀', 500 + g.measureText(bowlsText).width * 1.45 + 70, 405);
+  g.fillText('椀', 540 - 40 + bw / 2 + 52, 405);
   g.font = '700 54px "Shippori Mincho B1", serif'; g.fillStyle = '#ffd45a';
-  g.fillText(`塔の高さ ${r.height.toLocaleString()}m`, 540, 500);
+  fit(`塔の高さ ${r.height.toLocaleString()}m`, 540, 500, 54);
   g.font = '700 34px "Shippori Mincho B1", serif'; g.fillStyle = '#f7ead2';
-  g.fillText(`通常${(r.normalBowls ?? r.bowls).toLocaleString()}椀／かけそば分${(r.kakeBowls ?? 0).toLocaleString()}椀／最大${r.maxCombo ?? 0}コンボ`, 540, 548);
+  fit(`通常${(r.normalBowls ?? r.bowls).toLocaleString()}椀／かけそば分${(r.kakeBowls ?? 0).toLocaleString()}椀／最大${r.maxCombo ?? 0}コンボ／${percentileText(r.bowls)}`, 540, 548, 34);
   g.font = '700 42px "Shippori Mincho B1", serif'; g.fillStyle = '#f7ead2';
-  g.fillText(r.compare || r.stage, 540, 596);
-  g.fillText(`称号「${r.title}」`, 540, 652);
+  fit(r.compare || r.stage, 540, 596, 42);
+  fit(`称号「${r.title}」`, 540, 652, 42);
   // そのプレイで食べた一番レアな料理
   const cx = 540, cy = 902, rad = 180;
   const rare = cardMode === 'orisoba'
@@ -2497,7 +2506,7 @@ async function makeCard() {
     img.onload = () => { g.save(); g.beginPath(); g.arc(cx, cy, rad, 0, 7); g.clip(); g.fillStyle = '#f7ead2'; g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); const scale = Math.min(rad * 2 / img.width, rad * 2 / img.height); const w = img.width * scale, h = img.height * scale; g.drawImage(img, cx - w / 2, cy - h / 2, w, h); g.restore(); resolve(); };
     img.onerror = resolve; img.src = orisoba.photo;
   });
-  else if (rare.own) drawPattern(g, Number(orisoba.pattern) || 0, orisoba.color || '#8e2a1c', cx, cy, rad);
+  else if (rare.own) drawPattern(g, 0, orisoba.color || '#8e2a1c', cx, cy, rad);
   else {
     g.fillStyle = rareColor; g.font = '800 64px "Shippori Mincho B1", serif';
     g.fillText(rare.r === 'ZUN' ? '寸胴' : rare.r, cx, cy - 18);
@@ -2510,9 +2519,9 @@ async function makeCard() {
   g.fillStyle = rareColor;
   g.beginPath(); g.ellipse(cx, cy + rad + 34, 230, 58, 0, 0, Math.PI); g.fill();
   g.fillStyle = '#14213d'; g.font = '800 44px "Shippori Mincho B1", serif';
-  g.fillText(cardMode === 'orisoba' ? rare.name : `一番レア：${rare.name}`, 540, 1170);
+  fit(cardMode === 'orisoba' ? rare.name : `一番レア：${rare.name}`, 540, 1170, 44, 800);
   g.font = '700 44px "Shippori Mincho B1", serif'; g.fillStyle = '#ffd45a';
-  g.fillText(`給仕さん「${cardQuote(r)}」`, 540, 1245);
+  fit(`給仕さん「${cardQuote(r)}」`, 540, 1245, 44);
   g.font = '700 36px "Shippori Mincho B1", serif'; g.fillStyle = '#f7ead2';
   g.fillText('#年越しわんこそば', 540, 1305);
   cardCanvas = c;

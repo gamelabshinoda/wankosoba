@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#14213d">
 <title>年越しわんこそば｜24時までに何椀積める？</title>
-<meta name="theme-color" content="#14213d">
 <meta name="description" content="24時までにわんこそばを食べ続け、椀の塔を高く積み上げる90秒タップ連打の無料ブラウザゲーム。レアそば、オリソバ、結果カード付き。">
 <link rel="icon" type="image/png" href="favicon.png">
 <meta property="og:type" content="website">
@@ -17,7 +16,7 @@
 <meta name="twitter:title" content="年越しわんこそば｜24時までに何椀積める？">
 <meta name="twitter:description" content="90秒タップ連打で椀の塔を宇宙まで積め。無料ブラウザゲーム。">
 <meta name="twitter:image" content="ogp.png">
-
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&display=swap">
 <style>
@@ -977,6 +976,50 @@ function detail(g, name) {
   if (name === 'パフェ') for (let i = 0; i < 16; i++) ball(g, 0xfbfaf5, .075 - i * .003, Math.cos(i * .9) * (.2 - i * .011), .6 + i * .014, Math.sin(i * .9) * (.2 - i * .011), .7);
   if (name === 'ステーキ') { for (let i = 0; i < 5; i++) ball(g, 0x8a5a2a, .02, -.2 + i * .1, .27, .2, .15); for (let i = 0; i < 6; i++) box(g, 0xf2c14e, .045, .045, .2, .36, .12 + (i % 2) * .045, -.1 + (i >> 1) * .07).rotation.y = .5 + i * .2; }
 }
+// かけそばの看板：数字が1〜9で切り替わり続け、倍率が分からない期待感を出す
+function kakeSign() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const tex = new T.CanvasTexture(canvas);
+  tex.encoding = T.sRGBEncoding;
+  const draw = digit => {
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.fillStyle = '#f7ead2'; ctx.beginPath(); ctx.arc(256, 256, 250, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#7a4fd0'; ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.arc(256, 256, 228, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#e4b54a'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(256, 256, 196, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#e4b54a'; ctx.font = 'bold 44px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      ctx.fillText('★', 256 + Math.cos(a) * 212, 256 + Math.sin(a) * 212);
+    }
+    // 数字の窓（スロット風）
+    ctx.fillStyle = '#14213d';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(196, 128, 120, 190, 24); else ctx.rect(196, 128, 120, 190);
+    ctx.fill();
+    ctx.strokeStyle = '#e4b54a'; ctx.lineWidth = 10; ctx.stroke();
+    ctx.fillStyle = '#ffd45a'; ctx.font = '800 150px "Shippori Mincho B1", serif';
+    ctx.fillText(String(digit), 256, 228);
+    ctx.fillStyle = '#7a4fd0'; ctx.font = '800 120px "Shippori Mincho B1", serif';
+    ctx.fillText('×', 118, 228);
+    ctx.fillStyle = '#c8261c';
+    ctx.fillText('？', 398, 228);
+    ctx.fillStyle = '#5a3418'; ctx.font = '800 52px "Shippori Mincho B1", serif';
+    ctx.fillText('1 2 3 4 5 6 7 8 9', 256, 392);
+    tex.needsUpdate = true;
+  };
+  draw(1);
+  return { tex, draw, digit: 1 };
+}
+function updateKake(g, t) {
+  const s = g?.userData.kake;
+  if (!s) return;
+  const digit = Math.floor(t * 8) % 9 + 1; // 1〜9をループし続ける
+  if (digit !== s.digit) { s.digit = digit; s.draw(digit); }
+}
 function makeDish(d) {
   const g = new T.Group(), n = NOODLE[d.name];
   if (n) {
@@ -1028,6 +1071,39 @@ function makeDish(d) {
     }
     top(g, [['r', G, 7], ['s', RED, 2]], y + .08);
     g.scale.setScalar(1.28);
+  } else if (d.name === 'かけそば') {
+    // そばのざるの上に「×？」と数字の看板を置く
+    const y = vessel(g, 'zaru');
+    noodles(g, 0x8d7a5e, y + .02, .02, .4);
+    noodles(g, 0x9c8567, y + .1, .02, .3);
+    noodles(g, 0x8d7a5e, y + .17, .018, .19);
+    top(g, [['b', DARK, 4], ['r', G, 4]], y + .1);
+    const sign = kakeSign();
+    g.userData.kake = sign;
+    const faceMat = new T.MeshBasicMaterial({ map: sign.tex, toneMapped: false });
+    const disc = mesh(new T.CylinderGeometry(.44, .44, .13, 48), mat(0x7a4fd0, .3, .25), g, 0, y + .52, -.04);
+    disc.rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) {
+      const face = mesh(geo('kake-face', () => new T.CircleGeometry(.44, 48)), faceMat, g, 0, y + .52, -.04 + s * .068);
+      if (s < 0) face.rotation.y = Math.PI;
+      face.castShadow = false;
+    }
+    ring(g, 0xe4b54a, .44, .03, 0, y + .52, .03, .25);
+    // ざるの手前に数字の札を並べる
+    [2, 5, 10].forEach((n, i) => {
+      const chipTex = canvasTex(128, 128, c => {
+        c.fillStyle = '#ffd45a'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill();
+        c.strokeStyle = '#7a4fd0'; c.lineWidth = 8; c.beginPath(); c.arc(64, 64, 54, 0, 7); c.stroke();
+        c.fillStyle = '#14213d'; c.font = '800 58px serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('×' + n, 64, 68);
+      });
+      chipTex.center.set(.5, .5); chipTex.rotation = Math.PI / 2;
+      const chip = mesh(geo('kake-chip', () => new T.CylinderGeometry(.11, .11, .035, 32)),
+        [mat(0xe4b54a, .25, .4), new T.MeshBasicMaterial({ map: chipTex, toneMapped: false }), mat(0xe4b54a, .25, .4)],
+        g, (i - 1) * .32, y + .07, .44);
+      chip.rotation.x = Math.PI / 2.4;
+    });
+    g.scale.setScalar(1.12);
   } else if (d.r === 'SR') { western(g, d.name); detail(g, d.name); }
   else if (d.r === 'ZUN') {
     cyl(g, 0x9aa1aa, .66, .66, .85, 0, .43, 0, .3).material = mat(0xaab0b8, .3, .8);
@@ -1138,6 +1214,7 @@ function frame(ms) {
   dishHolder.position.set(.1 + (1 - served) * .75, .7 + (1 - served) * .6, 1.15 - (1 - served) * .9);
   const dish = dishHolder.children[0];
   if (dish?.userData.rainbow) dish.userData.rainbow.color.setHSL(t * .3 % 1, .8, .6);
+  updateKake(dish, t);
   head.rotation.x = Math.sin(nod * Math.PI) * .35;
   arm.rotation.x = -Math.sin(served * Math.PI) * .5;
   waiter.position.y = Math.sin(t * 2) * .015;
@@ -1579,7 +1656,7 @@ function previewDish(canvas, d) {
   const key = new T.DirectionalLight(0xffe6b8, 1.4); key.position.set(2, 4, 3); sc2.add(key);
   const rim = new T.DirectionalLight(0x9fc4ff, .7); rim.position.set(-3, 2, -2); sc2.add(rim);
   const model = makeDish(d);
-  model.scale.setScalar((d.r === 'ZUN' ? 1.3 : 1.7) * (d.name === 'ワン（インチ）こそば' ? .38 : d.name === 'オリソバ' || d.friend ? .72 : 1));
+  model.scale.setScalar((d.r === 'ZUN' ? 1.3 : 1.7) * (d.name === 'ワン（インチ）こそば' ? .38 : d.name === 'オリソバ' || d.friend ? .72 : d.name === 'かけそば' ? .8 : 1));
   model.position.y = -.25;
   sc2.add(model);
   let dragging = false, px = 0, py = 0, rx = .35, ry = 0;
@@ -1595,6 +1672,7 @@ function previewDish(canvas, d) {
     if (!dragging) ry += .012;
     model.rotation.set(rx, ry, 0);
     if (model.userData.rainbow) model.userData.rainbow.color.setHSL(performance.now() / 3000 % 1, .8, .6);
+    updateKake(model, performance.now() / 1000);
     renderer.render(sc2, cam);
   };
   loop();
@@ -2501,6 +2579,31 @@ async function makeCard() {
     img.onerror = resolve; img.src = orisoba.photo;
   });
   else if (rare.own) drawPattern(g, 0, orisoba.color || '#8e2a1c', cx, cy, rad);
+  else if (rare.name === 'かけそば') {
+    // ざるの上に「×？」と数字。3Dモデルと同じ見た目にする
+    g.fillStyle = '#8a5f34';
+    g.beginPath(); g.ellipse(cx, cy + 108, 150, 42, 0, 0, 7); g.fill();
+    g.strokeStyle = '#c9a066'; g.lineWidth = 7;
+    for (let i = -5; i <= 5; i++) { g.beginPath(); g.moveTo(cx + i * 26, cy + 76); g.lineTo(cx + i * 26, cy + 140); g.stroke(); }
+    g.strokeStyle = '#8d7a5e'; g.lineWidth = 10;
+    for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(cx, cy + 92, 34 + i * 13, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+    g.fillStyle = '#f7ead2';
+    g.beginPath(); g.arc(cx, cy - 28, 104, 0, 7); g.fill();
+    g.strokeStyle = '#7a4fd0'; g.lineWidth = 14;
+    g.beginPath(); g.arc(cx, cy - 28, 96, 0, 7); g.stroke();
+    g.fillStyle = '#14213d';
+    g.fillRect(cx - 34, cy - 96, 68, 104);
+    g.strokeStyle = '#e4b54a'; g.lineWidth = 6; g.strokeRect(cx - 34, cy - 96, 68, 104);
+    g.textAlign = 'center';
+    g.fillStyle = '#ffd45a'; g.font = '800 82px "Shippori Mincho B1", serif';
+    g.fillText('7', cx, cy - 12);
+    g.fillStyle = '#7a4fd0'; g.font = '800 76px "Shippori Mincho B1", serif';
+    g.fillText('×', cx - 72, cy - 16);
+    g.fillStyle = '#c8261c';
+    g.fillText('？', cx + 74, cy - 16);
+    g.fillStyle = '#5a3418'; g.font = '800 34px "Shippori Mincho B1", serif';
+    g.fillText('1 2 3 4 5 6 7 8 9', cx, cy + 58);
+  }
   else {
     g.fillStyle = rareColor; g.font = '800 64px "Shippori Mincho B1", serif';
     g.fillText(rare.r === 'ZUN' ? '寸胴' : rare.r, cx, cy - 18);

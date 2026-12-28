@@ -445,6 +445,8 @@ body.fever #full-warning { display: none !important; }
   border: 3px solid #fff7e6 !important;
   box-shadow: 0 0 22px rgba(255,190,60,.8);
 }
+#btn-title-zukan { min-height: 48px; padding: 0 28px; font-size: 17px; font-weight: 800; }
+#btn-title-zukan { background: rgba(20,33,61,.82); color: var(--kinari); border: 2px solid var(--kin); border-radius: 999px; }
 
 </style>
 </head>
@@ -504,6 +506,7 @@ body.fever #full-warning { display: none !important; }
     <p>24時までの90秒。<br>椀の塔をどこまで積めるか。</p>
     <button type="button" id="btn-start" class="primary">タップで開始</button>
     <p id="friend-notice" hidden></p>
+    <button type="button" id="btn-title-zukan">図鑑を見る</button>
     <button type="button" id="btn-friend-toggle">友達オリソバを受け取る</button>
     <div class="friend-code" hidden>
       <input type="text" id="friend-code-input" placeholder="友達オリソバの招待コード" aria-label="友達オリソバの招待コード">
@@ -2429,7 +2432,8 @@ btn.addEventListener('click', e => { if (e.detail === 0) eat(); }); // キーボ
 $('btn-start').onclick = $('btn-retry').onclick = start;
 $('result').addEventListener('pointerdown', e => { resultTapAt = performance.now(); if (countSkip && !e.target.closest('button')) countSkip(); });
 $('btn-zukan').onclick = $('btn-result-zukan').onclick = showZukan;
-$('btn-zukan-close').onclick = () => { $('zukan').hidden = true; S('stopPreview'); };
+$('btn-title-zukan').onclick = () => { setZukanTab('dishes'); showZukan(); };
+$('btn-zukan-close').onclick = () => { $('zukan').hidden = true; S('stopPreview'); if (state === 'title') $('title').hidden = false; };
 $('tab-dishes').onclick = () => setZukanTab('dishes');
 $('tab-titles').onclick = () => setZukanTab('titles');
 let viewerDish = null;

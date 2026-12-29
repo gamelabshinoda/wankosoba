@@ -457,6 +457,79 @@ body.fever #full-warning { display: none !important; }
 #zukan-list .dish-cond { font-size: 10px; line-height: 1.35; opacity: .88; font-weight: 400; }
 #viewer-cond { max-width: 520px; margin: 2px auto 6px; padding: 0 14px; font-size: 14px; line-height: 1.5; text-align: center; }
 
+/* Xアプリ内ブラウザ対策：プレイ中だけ画面を固定し、タイトル・図鑑・結果・共有は縦スクロールできるようにする */
+html, body { height: 100dvh; }
+body { touch-action: pan-y; }
+#scene, #ui { height: 100dvh; }
+#scene, #hud, #controls, #tools, #btn-eat { touch-action: none; }
+.overlay {
+  overflow-y: auto; overflow-x: hidden;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+#title, #result { justify-content: flex-start; }
+#title > *, #card > *, #viewer > * { flex-shrink: 0; }
+#tower-tag { min-height: 72px; }
+.result-sheet { flex-shrink: 0; }
+#card-img { width: min(78vw, 360px); max-height: 54dvh; }
+#viewer-canvas { touch-action: none; }
+.friend-code input { font-size: 16px; }
+@media (max-height: 700px) {
+  #title { gap: 8px; }
+  #title h1 { font-size: clamp(38px, 12vw, 52px); margin-top: 0; }
+  #title p { margin-top: 0; }
+  #card-img { max-height: 46dvh; }
+}
+
+/* フィーバー中の文字被り対策：演出は残し、文字の段を分けて背面に濃い下地を付ける */
+#zun-count {
+  top: calc(var(--safe-t) + 66px);
+  padding: 2px 12px; border-radius: 999px;
+  background: rgba(20,33,61,.92);
+}
+#fever {
+  top: calc(var(--safe-t) + 102px); z-index: 6;
+  padding: 6px 16px; font-size: clamp(19px, 5.5vw, 25px);
+}
+#fever span { font-size: 12px; }
+body.fever #next-mark {
+  top: calc(var(--safe-t) + 160px); z-index: 6;
+  background: rgba(20,33,61,.92);
+}
+body.fever #bubble { top: calc(var(--safe-t) + 198px); z-index: 6; }
+body.fever #combo { top: calc(var(--safe-t) + 198px); z-index: 6; }
+body.fever #tools { top: calc(var(--safe-t) + 252px); }
+#checkpoint {
+  top: auto; bottom: calc(var(--safe-b) + 182px); z-index: 7;
+  font-size: clamp(16px, 4.8vw, 22px);
+}
+#popup {
+  top: 40%; z-index: 5;
+  width: fit-content; max-width: 94vw; margin: 0 auto;
+  padding: 8px 18px; border-radius: 18px;
+  background: rgba(20,33,61,.62);
+}
+#combo-callout {
+  top: 33%; z-index: 8;
+  padding: 6px 16px; border-radius: 999px;
+  background: rgba(20,33,61,.72);
+}
+#danger { z-index: 9; }
+@media (max-height: 700px) {
+  #popup { top: 37%; padding: 6px 14px; }
+  #popup-name { font-size: clamp(20px, 6vw, 27px); }
+  #popup-plus { font-size: clamp(36px, 11vw, 50px); }
+  #checkpoint { bottom: calc(var(--safe-b) + 172px); }
+}
+@media (max-height: 700px) {
+  #popup { top: 44%; padding: 4px 14px; }
+  #popup-rarity { font-size: 16px; }
+  #popup[data-rarity="SR"] #popup-rarity, #popup[data-rarity="SSR"] #popup-rarity, #popup[data-rarity="UR"] #popup-rarity { font-size: 20px; }
+  #popup-name { font-size: 22px; }
+  #popup-plus { font-size: 36px; }
+}
+
 </style>
 </head>
 <body>
@@ -2570,8 +2643,12 @@ const muteLabel = () => {
   $('btn-mute').setAttribute('aria-pressed', muted);
 };
 $('btn-mute').onclick = () => { muted = !muted; save('wanko-mute', muted); muteLabel(); if (!muted && state === 'play') startBgm(); };
+// プレイ中の連打で画面が動かないようにする。ただしタイトル・図鑑・結果・共有（.overlay）の中は縦スクロールを通す。
+// 3D閲覧のキャンバスだけは、ドラッグ回転と競合しないようスクロールを止める。
 document.addEventListener('touchmove', e => {
-  if (!e.target.closest('#zukan-list, #title-list, .result-sheet, #viewer')) e.preventDefault();
+  if (e.target.closest('#viewer-canvas')) { e.preventDefault(); return; }
+  if (e.target.closest('.overlay')) return;
+  e.preventDefault();
 }, { passive: false });
 document.addEventListener('dblclick', e => e.preventDefault());
 

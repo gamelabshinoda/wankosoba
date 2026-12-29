@@ -612,7 +612,7 @@ body.fever #full-warning { display: none !important; }
 'use strict';
 if (!window.THREE) return;
 const T = window.THREE, V = (x, y, z) => new T.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
-let renderer, scene, camera, waiter, head, arm, dishHolder, tower, stars, clouds, roof, moon, snow, oriBg, oriBgTarget = 0, rouletteUntil = 0;
+let renderer, scene, camera, waiter, head, arm, dishHolder, tower, stars, clouds, roof, moon, snow, rouletteUntil = 0;
 let total = 0, stage = 0, result = false, shake = 0, served = 0, newest = 0, nod = 0, camD = 10, camY = 1.2;
 const geos = {}, mats = {}, steams = [], bits = [];
 
@@ -1179,10 +1179,9 @@ function init(canvas) {
   }
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-    if (oriBg) { const s = Math.max(28.2, 28.2 * camera.aspect) * 1.05; oriBg.scale.set(s, s, 1); }
   };
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
-  setupMarks(); space(); setupFever(); setupOrisobaBg(); resize();
+  setupMarks(); space(); setupFever(); resize();
   // 宇宙段階へ跳んだ瞬間にシェーダーを作って固まらないよう、先に用意する
   far.visible = true; renderer.compile(scene, camera); far.visible = false;
   renderer.setAnimationLoop(frame);
@@ -1385,24 +1384,7 @@ function react(d) {
     for (let i = 0; i < 14; i++) burst(rnd(-3, 3), rnd(1.2, 5), 0, new T.Color().setHSL(i / 14, .9, .65), 110, 3.6, 2.4);
   }
 }
-function setupOrisobaBg() {
-  scene.add(camera);
-  oriBg = new T.Mesh(new T.PlaneGeometry(1, 1),
-    new T.MeshBasicMaterial({ map: orisobaTexture(''), transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
-  oriBg.position.set(0, 0, -30);
-  oriBg.renderOrder = -10;
-  oriBg.frustumCulled = false;
-  camera.add(oriBg);
-}
 function fx(t, dt) {
-  if (oriBg) {
-    oriBg.material.opacity += (oriBgTarget - oriBg.material.opacity) * Math.min(1, dt * 2.2);
-    const map = oriBg.material.map;
-    if (map) {
-      map.center.set(.5, .5);
-      map.rotation = performance.now() < rouletteUntil ? map.rotation + dt * 10 : 0;
-    }
-  }
   let sparkAlive = false;
   for (let k = 0; k < MAX; k++) {
     if (ttl[k] <= 0) continue;
@@ -1436,21 +1418,11 @@ Object.assign(window.Scene, {
   roulette(duration) { rouletteUntil = performance.now() + duration; },
   eat(d, n) {
     base.eat(d, n);
-    if (d.name === 'オリソバ' && oriBg) {
-      let photo = '';
-      try { photo = JSON.parse(localStorage.getItem('wanko-orisoba'))?.photo || ''; } catch {}
-      if (photo) {
-        oriBg.material.map = orisobaTexture(photo);
-        oriBg.material.needsUpdate = true;
-        oriBgTarget = .42;
-        flash('#9b4dff', 1.2);
-      }
-    }
     burst(-1.45, topY(n) + .15, .25, 0xffe6a8, 14, 1, .8);
     if ([50, 108, 200].some(m => n >= m && n - ({ N: 1, R: 5, SR: 10, SSR: 20, UR: 50, ZUN: 1 }[d.r]) < m)) { burst(-1.45, topY(n), .25, 0xffd45a, 200, 2.5, 2); flash('#ffd45a', .8); }
   },
   result(n, clear) { base.result(n, clear); party = clear; fireT = 0; edgeA = panic = surprise = 0; slow = 1; },
-  reset() { base.reset(); party = false; edgeA = panic = surprise = 0; slow = 1; ttl.fill(0); pos.fill(-999); oriBgTarget = 0; if (oriBg) oriBg.material.opacity = 0; }
+  reset() { base.reset(); party = false; edgeA = panic = surprise = 0; slow = 1; ttl.fill(0); pos.fill(-999); }
 });
 
 // ---- 高さの指標（模型は高さ1で作り、実寸比で拡大） ----

@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&display=swap">
 <style>
 /* ui.css */
+/* ui.css */
 :root {
   --kinari: #f3ead7;
   --shu: #d2492f;
@@ -335,11 +336,11 @@ body.fever #full-warning { display: none !important; }
 }
 #roulette[hidden] { display: none; }
 #roulette-wheel {
-  --wheel-r: min(46vw, 230px);
+  --wheel-r: min(17vw, 96px);
   position: relative; width: calc(var(--wheel-r) * 2); height: calc(var(--wheel-r) * 2);
-  border-radius: 50%; border: 8px solid #ffd45a;
+  border-radius: 50%; border: 5px solid #ffd45a;
   background: radial-gradient(circle, rgba(247,234,210,.96) 0 52%, rgba(122,79,208,.28) 53% 100%);
-  box-shadow: 0 0 0 4px #7a2db4, 0 0 42px rgba(255,212,90,.85), inset 0 0 34px rgba(0,0,0,.25);
+  box-shadow: 0 0 0 3px #7a2db4, 0 0 18px rgba(255,212,90,.7), inset 0 0 18px rgba(0,0,0,.25);
   will-change: transform;
 }
 #roulette-ring {
@@ -351,8 +352,8 @@ body.fever #full-warning { display: none !important; }
 }
 #roulette-photo {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
-  width: 76%; height: 76%; border-radius: 50%; z-index: 2;
-  border: 5px solid #fff3b0;
+  width: 50%; height: 50%; border-radius: 50%; z-index: 2;
+  border: 3px solid #fff3b0;
   background-color: #f7ead2; background-size: cover; background-position: center 32%;
   box-shadow: 0 6px 24px rgba(0,0,0,.45);
 }
@@ -372,6 +373,8 @@ body.fever #full-warning { display: none !important; }
   min-height: 48px; padding: 0 18px; border-radius: 24px;
   background: var(--ai); border: 1px solid var(--kinari); color: var(--kinari);
 }
+.friend-note { max-width: min(92vw, 430px); font-size: 14px; line-height: 1.5; color: var(--kinari); text-shadow: var(--outline); }
+#card-invite-note { max-width: min(92vw, 430px); font-size: 14px; line-height: 1.5; color: var(--kinari); }
 #card { z-index: 5; background: rgba(20,33,61,.97); justify-content: flex-start; overflow-y: auto; touch-action: pan-y; }
 #card h2 { margin: 6px 0; }
 #card-img { width: min(82vw, 390px); max-height: 62vh; object-fit: contain; border-radius: 16px; box-shadow: 0 12px 36px rgba(0,0,0,.45); }
@@ -453,6 +456,7 @@ body.fever #full-warning { display: none !important; }
 #zukan-list .dish.unknown .dish-name { opacity: .45; }
 #zukan-list .dish-cond { font-size: 10px; line-height: 1.35; opacity: .88; font-weight: 400; }
 #viewer-cond { max-width: 520px; margin: 2px auto 6px; padding: 0 14px; font-size: 14px; line-height: 1.5; text-align: center; }
+
 </style>
 </head>
 <body>
@@ -515,6 +519,7 @@ body.fever #full-warning { display: none !important; }
       <input type="text" id="friend-code-input" placeholder="友達オリソバの招待コード" aria-label="友達オリソバの招待コード">
       <button type="button" id="btn-friend-code">受け取る</button>
     </div>
+    <p id="friend-note" class="friend-note" hidden>招待コードか招待リンクをそのまま貼って受け取れる。期限はない。渡るのは名前と椀の色だけで、写真は渡らない。</p>
   </section>
 
   <section id="result" class="overlay" hidden>
@@ -553,8 +558,10 @@ body.fever #full-warning { display: none !important; }
       <button type="button" id="btn-card-share" class="primary">共有する</button>
       <button type="button" id="btn-card-save">画像を保存</button>
       <button type="button" id="btn-card-copy">投稿文コピー</button>
+      <button type="button" id="btn-card-invite">招待コードをコピー</button>
       <button type="button" id="btn-card-close">閉じる</button>
     </div>
+    <p id="card-invite-note">招待に期限はない。渡るのは名前と椀の色だけで、写真は渡らない。</p>
   </section>
 
   <section id="zukan" class="overlay" hidden aria-label="図鑑">
@@ -621,6 +628,7 @@ body.fever #full-warning { display: none !important; }
   }
 </script>
 <script>
+// scene.js
 // scene.js
 (() => {
 'use strict';
@@ -1745,8 +1753,10 @@ function fever(t, dt) {
   }
 }
 })();
+
 </script>
 <script>
+// game.js
 // game.js
 (() => {
 'use strict';
@@ -1796,13 +1806,22 @@ const urLeft = () => UR_NEED.filter(d => !seen.has(d.id)).length;
 let orisoba = { name: '', color: '#8e2a1c', photo: '', pattern: 0, ...load('wanko-orisoba', {}) };
 const dishName = d => d.friend ? `${d.friendName || '友達'}のオリソバ`
   : d.name === 'オリソバ' && orisoba.name ? orisoba.name : d.name;
-// 友達のオリソバ：写真は渡さず、名前・椀の色・模様だけを招待コードにする
-const encodeFriend = o => btoa(unescape(encodeURIComponent(JSON.stringify({
-  n: String(o.name || 'オリソバ').slice(0, 10), c: o.color || '#8e2a1c', p: Number(o.pattern) || 0
-})))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// 友達のオリソバ：写真は渡さず、名前と椀の色だけを招待コードにする
+// 新形式は「名前〜色番号」（色は下の6色パレットの1〜6）。旧形式のbase64も読める
+const FRIEND_COLORS = ['#8e2a1c', '#233a66', '#2e6b4f', '#7a4fd0', '#e9b83c', '#f3ead7'];
+const encodeFriend = o => {
+  const name = String(o.name || 'オリソバ').replace(/[〜~\s&#]/g, '').slice(0, 10) || 'オリソバ';
+  const idx = FRIEND_COLORS.indexOf(String(o.color || '').toLowerCase());
+  return `${name}〜${idx >= 0 ? idx + 1 : 1}`;
+};
 const decodeFriend = code => {
   try {
-    const raw = String(code || '').trim().split('friend=').pop().split(/[&#\s]/)[0];
+    let raw = String(code || '').trim();
+    if (raw.includes('friend=')) raw = raw.split('friend=').pop().split(/[&#\s]/)[0];
+    try { raw = decodeURIComponent(raw); } catch {}
+    const m = raw.match(/^(.{1,10})〜([1-6])$/);
+    if (m) return { name: m[1], color: FRIEND_COLORS[Number(m[2]) - 1], pattern: 0 };
+    // 旧形式：JSONをbase64化したコード（模様も読み取る）
     const o = JSON.parse(decodeURIComponent(escape(atob(raw.replace(/-/g, '+').replace(/_/g, '/')))));
     if (!o || typeof o.n !== 'string') return null;
     return { name: o.n.slice(0, 10) || 'オリソバ', color: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#8e2a1c', pattern: Math.max(0, Math.min(3, Number(o.p) || 0)) };
@@ -2567,7 +2586,7 @@ const cardQuote = r => r.heading.includes('食べない') ? '……食べない�
   : 'はい、どんどん！';
 const postText = () => {
   const r = lastResult || { bowls: 0, height: 0, title: '小食' };
-  return `年越しわんこそばで${r.bowls.toLocaleString()}椀、塔の高さ${r.height.toLocaleString()}m！称号「${r.title}」\n招待リンク：${inviteUrl()}\n招待コード：${inviteCode()}\n#年越しわんこそば`;
+  return `年越しわんこそばで${r.bowls.toLocaleString()}椀、塔の高さ${r.height.toLocaleString()}m！称号「${r.title}」\n招待リンク：${inviteUrl()}\n#年越しわんこそば`;
 };
 function drawPattern(g, pattern, color, x, y, r) {
   g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
@@ -2715,11 +2734,15 @@ $('btn-card-orisoba').onclick = () => {
 $('btn-card-close').onclick = () => $('card').hidden = true;
 $('btn-card-save').onclick = saveCard;
 $('btn-card-copy').onclick = copyPost;
+$('btn-card-invite').onclick = async () => {
+  try { await navigator.clipboard.writeText(inviteCode()); $('card-status').textContent = `招待コード「${inviteCode()}」をコピーした。期限はない`; }
+  catch { $('card-status').textContent = `招待コード：${inviteCode()}`; }
+};
 $('btn-card-share').onclick = shareCard;
-$('btn-friend-toggle').onclick = () => { document.querySelector('.friend-code').hidden = false; $('btn-friend-toggle').hidden = true; };
+$('btn-friend-toggle').onclick = () => { document.querySelector('.friend-code').hidden = false; $('friend-note').hidden = false; $('btn-friend-toggle').hidden = true; };
 $('btn-friend-code').onclick = () => {
   const f = decodeFriend($('friend-code-input').value);
-  if (!f) { $('friend-notice').hidden = false; $('friend-notice').textContent = 'その招待コードは読めなかった'; return; }
+  if (!f) { $('friend-notice').hidden = false; $('friend-notice').textContent = 'その招待コードは読めなかった。招待コードか、招待リンクをそのまま貼ってくれ'; return; }
   friendOrisoba = f; save('wanko-friend-orisoba', f); showFriendNotice();
   $('friend-code-input').value = '';
 };
@@ -2736,6 +2759,7 @@ muteLabel();
 window.Scene?.init($('scene'), DISHES);
 requestAnimationFrame(loop);
 })();
+
 </script>
 </body>
 </html>

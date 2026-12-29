@@ -440,6 +440,13 @@ body.fever #full-warning { display: none !important; }
 #btn-title-zukan { min-height: 48px; padding: 0 28px; font-size: 17px; font-weight: 800; }
 #btn-title-zukan { background: rgba(20,33,61,.82); color: var(--kinari); border: 2px solid var(--kin); border-radius: 999px; }
 
+/* 入手条件（未発見でも読める） */
+#zukan-list .dish { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 76px; }
+#zukan-list .dish.unknown { opacity: 1; }
+#zukan-list .dish.unknown .dish-name { opacity: .45; }
+#zukan-list .dish-cond { font-size: 10px; line-height: 1.35; opacity: .88; font-weight: 400; }
+#viewer-cond { max-width: 520px; margin: 2px auto 6px; padding: 0 14px; font-size: 14px; line-height: 1.5; text-align: center; }
+
 </style>
 </head>
 <body>
@@ -556,7 +563,7 @@ body.fever #full-warning { display: none !important; }
     <div id="ur-progress">
       <p id="ur-text">究極のわんこそば解禁まで、あと28種</p>
       <div class="bar"><i id="ur-bar"></i></div>
-      <small>寸胴以外の全種類を一度でも食べると解禁</small>
+      <small>入手条件：寸胴・隠しそば以外の全35種を一度でも食べると解禁。解禁後は通常抽選0.5%、残り20秒のフィーバー中は約7%</small>
     </div>
     <div id="zukan-list"></div>
     <div id="title-list" hidden></div>
@@ -565,6 +572,7 @@ body.fever #full-warning { display: none !important; }
   <section id="viewer" class="overlay" hidden aria-label="3Dモデル">
     <h2 id="viewer-name"></h2>
     <p id="viewer-info"></p>
+    <p id="viewer-cond"></p>
     <canvas id="viewer-canvas" width="640" height="640"></canvas>
     <p class="viewer-hint">ドラッグで回せる</p>
     <div id="orisoba-editor" hidden>
@@ -2347,23 +2355,50 @@ function finish(clear, idle = false) {
   countRaf = requestAnimationFrame(tick);
 }
 
+// 入手条件（図鑑用。未発見でも条件だけは見える）
+const HIDDEN_COND = {
+  HIDDEN0: '1回で108椀を越えると次に出る（1回だけ）',
+  HIDDEN1: '5.5秒以上休んでから食べると次に出る（1回だけ）',
+  HIDDEN2: '満腹70以上で寸胴を食べると次に出る（1回だけ）',
+  HIDDEN3: '残り5秒（開始85秒）で次に出る（1回だけ）'
+};
+function conditionOf(d) {
+  if (HIDDEN_COND[d.id]) return HIDDEN_COND[d.id];
+  if (d.r === 'UR') {
+    const left = urLeft(), got = UR_NEED.length - left;
+    return left
+      ? `寸胴・隠しそば以外の全${UR_NEED.length}種を一度でも食べると解禁（今 ${got}/${UR_NEED.length}種・あと${left}種）。解禁後は通常抽選0.5%`
+      : `解禁中。通常抽選0.5%。残り20秒のフィーバー中はSR・SSR・URだけの抽選で約7%`;
+  }
+  if (d.r === 'ZUN') return '通常抽選2%。出た後の15杯は出ない。食べると満腹+12';
+  const rate = { N: '通常抽選79%', R: '通常抽選12%', SR: '通常抽選5%', SSR: '通常抽選1.5%' }[d.r];
+  const fever = (d.r === 'SR' || d.r === 'SSR') ? '。残り20秒のフィーバー中はSR以上だけ出る' : '';
+  const first = ['ステーキ', '家系ラーメン', 'ねこそば'].includes(d.name) ? '。初回プレイの序盤に必ず出る' : '';
+  const weight = d.name === 'かけそば' ? '。SRの中では3倍出やすい'
+    : d.name === '全回復そば' ? '。満腹80以上ではSSRの中で4倍出やすい'
+    : HEAL[d.name] ? `。${label(d.r)}の中では2倍出やすい` : '';
+  const ori = d.name === 'オリソバ' ? '。一度食べると図鑑で写真・名前・椀の色を作れる' : '';
+  return rate + fever + first + weight + ori;
+}
+
 function showZukan() {
   const left = urLeft();
-  $('ur-text').textContent = left ? `究極のわんこそば解禁まで、あと${left}種` : '究極のわんこそば解禁中！';
+  $('ur-text').textContent = left
+    ? `究極のわんこそば解禁まで、あと${left}種（${UR_NEED.length - left}/${UR_NEED.length}種）`
+    : '究極のわんこそば解禁中！通常抽選0.5%で出る';
   $('ur-bar').style.width = (1 - left / UR_NEED.length) * 100 + '%';
+  const dishBtn = d => {
+    const ori = d.name === 'オリソバ' && seen.has(d.id);
+    const style = ori && orisoba.photo
+      ? ` style="background-image:linear-gradient(rgba(20,33,61,.18),rgba(20,33,61,.42)),url(&quot;${orisoba.photo}&quot;);background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 4px #000"`
+      : ori ? ` style="background:${orisoba.color || '#8e2a1c'};color:#fff"` : '';
+    return `<button type="button" class="dish${seen.has(d.id) ? '' : ' unknown'}" data-id="${d.id}"${style}><span class="dish-name">${seen.has(d.id) ? esc(dishName(d)) : '？？？'}</span><small class="dish-cond">${esc(conditionOf(d))}</small></button>`;
+  };
   $('zukan-list').innerHTML = Object.keys(NAMES).map(r =>
     `<div class="group" data-r="${r}"><h3>${label(r)}（+${RARITY[r].plus}椀）</h3>` +
-    DISHES.filter(d => d.r === r).map(d => {
-      const ori = d.name === 'オリソバ' && seen.has(d.id);
-      const style = ori && orisoba.photo
-        ? ` style="background-image:linear-gradient(rgba(20,33,61,.18),rgba(20,33,61,.42)),url(&quot;${orisoba.photo}&quot;);background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 4px #000"`
-        : ori ? ` style="background:${orisoba.color || '#8e2a1c'};color:#fff"` : '';
-      return `<button type="button" class="dish${seen.has(d.id) ? '' : ' unknown'}" data-id="${d.id}"${style}>${seen.has(d.id) ? esc(dishName(d)) : '？？？'}</button>`;
-    }).join('') +
+    DISHES.filter(d => d.r === r).map(dishBtn).join('') +
     '</div>').join('')
-    + (HIDDEN_DISHES.some(d => seen.has(d.id))
-      ? `<div class="group" data-r="SSR"><h3>隠しそば</h3>${HIDDEN_DISHES.filter(d => seen.has(d.id)).map(d => `<button type="button" class="dish" data-id="${d.id}">${d.name}</button>`).join('')}</div>`
-      : '');
+    + `<div class="group" data-r="SSR"><h3>隠しそば（条件を満たすと出る）</h3>${HIDDEN_DISHES.map(dishBtn).join('')}</div>`;
   $('zukan').hidden = false;
 }
 
@@ -2457,6 +2492,7 @@ $('zukan-list').addEventListener('click', e => {
   $('viewer-name').textContent = unlocked ? dishName(d) : '？？？（未発見）';
   $('viewer-info').textContent = label(d.r) + ' ＋' + plusOf(d) + '椀'
     + (d.name === 'かけそば' ? ' ×倍率抽選' : d.name === '全回復そば' ? ' 満腹全回復' : d.name === 'ワンコ（ンボ）そば' ? ' コンボ猶予+0.18秒' : HEAL[d.name] ? ` 満腹-${HEAL[d.name]}` : d.r === 'ZUN' ? ' 満腹+12' : d.name === 'ワン（インチ）こそば' ? ' 満腹+0.1' : d.name === 'オリソバ' && !unlocked ? ' 一度食べると写真で作れる' : '');
+  $('viewer-cond').textContent = '入手条件：' + conditionOf(d);
   const editing = d.name === 'オリソバ' && unlocked;
   $('orisoba-editor').hidden = !editing;
   $('viewer').classList.toggle('editing', editing);

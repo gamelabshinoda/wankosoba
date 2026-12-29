@@ -18,8 +18,9 @@
 <meta name="twitter:image" content="ogp.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&display=swap">
 <style>
-/* ui.css */
 /* ui.css */
 :root {
   --kinari: #f3ead7;
@@ -374,7 +375,7 @@ body.fever #full-warning { display: none !important; }
   background: var(--ai); border: 1px solid var(--kinari); color: var(--kinari);
 }
 .friend-note { max-width: min(92vw, 430px); font-size: 14px; line-height: 1.5; color: var(--kinari); text-shadow: var(--outline); }
-#card-invite-note { max-width: min(92vw, 430px); font-size: 14px; line-height: 1.5; color: var(--kinari); }
+#card-invite-note, #card-x-note { max-width: min(92vw, 430px); font-size: 14px; line-height: 1.5; color: var(--kinari); }
 #card { z-index: 5; background: rgba(20,33,61,.97); justify-content: flex-start; overflow-y: auto; touch-action: pan-y; }
 #card h2 { margin: 6px 0; }
 #card-img { width: min(82vw, 390px); max-height: 62vh; object-fit: contain; border-radius: 16px; box-shadow: 0 12px 36px rgba(0,0,0,.45); }
@@ -628,12 +629,14 @@ body.fever #tools { top: calc(var(--safe-t) + 252px); }
     <p id="card-status"></p>
     <button type="button" id="btn-card-orisoba">オリソバで投稿</button>
     <div class="row">
-      <button type="button" id="btn-card-share" class="primary">共有する</button>
+      <button type="button" id="btn-card-x" class="primary">文面とリンク入りでXに投稿</button>
+      <button type="button" id="btn-card-share">画像つきで共有</button>
       <button type="button" id="btn-card-save">画像を保存</button>
       <button type="button" id="btn-card-copy">投稿文コピー</button>
       <button type="button" id="btn-card-invite">招待コードをコピー</button>
       <button type="button" id="btn-card-close">閉じる</button>
     </div>
+    <p id="card-x-note">Xの投稿画面には文面とリンクが入る。結果カード画像も付けたい時は、先に「画像を保存」して投稿画面で添付するか、「画像つきで共有」を使ってくれ。</p>
     <p id="card-invite-note">招待に期限はない。渡るのは名前と椀の色だけで、写真は渡らない。</p>
   </section>
 
@@ -701,7 +704,6 @@ body.fever #tools { top: calc(var(--safe-t) + 252px); }
   }
 </script>
 <script>
-// scene.js
 // scene.js
 (() => {
 'use strict';
@@ -1830,7 +1832,6 @@ function fever(t, dt) {
 </script>
 <script>
 // game.js
-// game.js
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1904,8 +1905,9 @@ let friendOrisoba = load('wanko-friend-orisoba', null);
 const friendFromUrl = decodeFriend(new URLSearchParams(location.search).get('friend') || '');
 if (friendFromUrl) { friendOrisoba = friendFromUrl; save('wanko-friend-orisoba', friendOrisoba); }
 const inviteCode = () => encodeFriend(orisoba);
+const GAME_URL = 'https://gamelabshinoda.github.io/wankosoba/';
 const inviteUrl = () => {
-  const u = new URL(location.href); u.search = ''; u.hash = '';
+  const u = new URL(GAME_URL);
   u.searchParams.set('friend', inviteCode()); return u.toString();
 };
 const friendDish = () => friendOrisoba ? {
@@ -2663,7 +2665,7 @@ const cardQuote = r => r.heading.includes('食べない') ? '……食べない�
   : 'はい、どんどん！';
 const postText = () => {
   const r = lastResult || { bowls: 0, height: 0, title: '小食' };
-  return `年越しわんこそばで${r.bowls.toLocaleString()}椀、塔の高さ${r.height.toLocaleString()}m！称号「${r.title}」\n招待リンク：${inviteUrl()}\n#年越しわんこそば`;
+  return `年越しわんこそばで${r.bowls.toLocaleString()}椀、塔の高さ${r.height.toLocaleString()}m！称号「${r.title}」\n遊ぶ：${inviteUrl()}\n#年越しわんこそば`;
 };
 function drawPattern(g, pattern, color, x, y, r) {
   g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
@@ -2786,18 +2788,42 @@ async function saveCard() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'wankosoba-result.png'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  $('card-status').textContent = '画像を保存した。投稿文もコピーして使ってくれ';
+  $('card-status').textContent = '画像を保存した。Xの投稿画面でこの画像を添付してくれ';
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  // Xアプリ内ブラウザなど clipboard API が使えない環境向け
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch { return false; }
 }
 async function copyPost() {
-  try { await navigator.clipboard.writeText(postText()); $('card-status').textContent = '投稿文をコピーした'; }
-  catch { $('card-status').textContent = postText(); }
+  const ok = await copyText(postText());
+  $('card-status').textContent = ok ? '文面とリンクをコピーした' : postText();
+}
+// 共有ボタンの本命：そのままXの投稿画面へ遷移し、文面とリンクが入った状態にする。
+// Xの投稿画面URLでは画像を直接添付できないため、画像は保存／画像つき共有の導線を併記する。
+function postToX() {
+  const url = 'https://x.com/intent/post?text=' + encodeURIComponent(postText());
+  $('card-status').textContent = 'Xの投稿画面を開く。画像も付けたい時は保存した画像を添付してくれ';
+  location.href = url;
 }
 async function shareCard() {
   if (!cardCanvas) await makeCard();
   const blob = await cardBlob();
   const file = blob ? new File([blob], 'wankosoba-result.png', { type: 'image/png' }) : null;
   if (file && navigator.canShare?.({ files: [file] })) {
+    // 画像・文面・リンクをまとめて渡す。url付きを受け付けない環境では文面（リンク入り）だけでも渡す
+    try { await navigator.share({ files: [file], text: postText(), title: '年越しわんこそば', url: inviteUrl() }); return; }
+    catch (e) { if (e?.name === 'AbortError') return; }
     try { await navigator.share({ files: [file], text: postText(), title: '年越しわんこそば' }); return; }
+    catch (e) { if (e?.name === 'AbortError') return; }
+  } else if (navigator.share) {
+    try { await navigator.share({ text: postText(), title: '年越しわんこそば', url: inviteUrl() }); return; }
     catch (e) { if (e?.name === 'AbortError') return; }
   }
   await saveCard(); await copyPost();
@@ -2812,9 +2838,10 @@ $('btn-card-close').onclick = () => $('card').hidden = true;
 $('btn-card-save').onclick = saveCard;
 $('btn-card-copy').onclick = copyPost;
 $('btn-card-invite').onclick = async () => {
-  try { await navigator.clipboard.writeText(inviteCode()); $('card-status').textContent = `招待コード「${inviteCode()}」をコピーした。期限はない`; }
-  catch { $('card-status').textContent = `招待コード：${inviteCode()}`; }
+  const ok = await copyText(inviteCode());
+  $('card-status').textContent = ok ? `招待コード「${inviteCode()}」をコピーした。期限はない` : `招待コード：${inviteCode()}`;
 };
+$('btn-card-x').onclick = postToX;
 $('btn-card-share').onclick = shareCard;
 $('btn-friend-toggle').onclick = () => { document.querySelector('.friend-code').hidden = false; $('friend-note').hidden = false; $('btn-friend-toggle').hidden = true; };
 $('btn-friend-code').onclick = () => {

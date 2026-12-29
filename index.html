@@ -376,6 +376,13 @@ body.fever #full-warning { display: none !important; }
 #card h2 { margin: 6px 0; }
 #card-img { width: min(82vw, 390px); max-height: 62vh; object-fit: contain; border-radius: 16px; box-shadow: 0 12px 36px rgba(0,0,0,.45); }
 #card-status { min-height: 1.4em; color: #ffd45a; }
+/* 白地に白文字にならないよう、背景と文字の色を分ける */
+#btn-card-orisoba {
+  min-height: 52px; padding: 0 30px; border-radius: 999px;
+  background: var(--kinari); color: var(--ai);
+  border: 3px solid var(--kin); font-size: 19px; font-weight: 800;
+  box-shadow: 0 4px 16px rgba(0,0,0,.4);
+}
 #card .row { flex-wrap: wrap; background: transparent; position: static; }
 #orisoba-patterns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 #orisoba-patterns button {
@@ -446,7 +453,6 @@ body.fever #full-warning { display: none !important; }
 #zukan-list .dish.unknown .dish-name { opacity: .45; }
 #zukan-list .dish-cond { font-size: 10px; line-height: 1.35; opacity: .88; font-weight: 400; }
 #viewer-cond { max-width: 520px; margin: 2px auto 6px; padding: 0 14px; font-size: 14px; line-height: 1.5; text-align: center; }
-
 </style>
 </head>
 <body>
@@ -1739,7 +1745,6 @@ function fever(t, dt) {
   }
 }
 })();
-
 </script>
 <script>
 // game.js
@@ -2649,16 +2654,25 @@ async function makeCard() {
   else {
     g.fillStyle = rareColor; g.font = '800 64px "Shippori Mincho B1", serif';
     g.fillText(rare.r === 'ZUN' ? '寸胴' : rare.r, cx, cy - 18);
-    g.fillStyle = '#14213d'; g.font = '800 46px "Shippori Mincho B1", serif';
-    const name = rare.name;
-    g.fillText(name.length > 7 ? name.slice(0, 7) + '…' : name, cx, cy + 58);
+    g.fillStyle = '#14213d';
+    // 円の縁に食われないよう、切り捨てずに円の中へ収まる大きさまで縮める
+    fit(rare.name, cx, cy + 58, 46, 800, 292);
   }
   g.strokeStyle = rareColor; g.lineWidth = 24;
   g.beginPath(); g.arc(cx, cy, rad, 0, 7); g.stroke();
+  // 文字が帯からはみ出して読めなくならないよう、文字幅に合わせた帯を敷く
+  const rareLabel = cardMode === 'orisoba' ? (rare.name || 'オリソバ') : `一番レア：${rare.name}`;
+  let lfs = 44;
+  g.font = `800 ${lfs}px "Shippori Mincho B1", serif`;
+  while (g.measureText(rareLabel).width > 820 && lfs > 18) { lfs -= 4; g.font = `800 ${lfs}px "Shippori Mincho B1", serif`; }
+  const labelW = Math.min(940, g.measureText(rareLabel).width + 88);
   g.fillStyle = rareColor;
-  g.beginPath(); g.ellipse(cx, cy + rad + 34, 230, 58, 0, 0, Math.PI); g.fill();
-  g.fillStyle = '#14213d'; g.font = '800 44px "Shippori Mincho B1", serif';
-  fit(cardMode === 'orisoba' ? rare.name : `一番レア：${rare.name}`, 540, 1170, 44, 800);
+  g.beginPath();
+  if (g.roundRect) g.roundRect(cx - labelW / 2, cy + rad + 22, labelW, 76, 38);
+  else g.rect(cx - labelW / 2, cy + rad + 22, labelW, 76);
+  g.fill();
+  g.fillStyle = '#14213d';
+  g.fillText(rareLabel, 540, cy + rad + 74);
   g.font = '700 44px "Shippori Mincho B1", serif'; g.fillStyle = '#ffd45a';
   fit(`給仕さん「${cardQuote(r)}」`, 540, 1245, 44);
   g.font = '700 36px "Shippori Mincho B1", serif'; g.fillStyle = '#f7ead2';
@@ -2722,7 +2736,6 @@ muteLabel();
 window.Scene?.init($('scene'), DISHES);
 requestAnimationFrame(loop);
 })();
-
 </script>
 </body>
 </html>
